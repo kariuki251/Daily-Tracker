@@ -1,12 +1,8 @@
-
 document.addEventListener("DOMContentLoaded", async () => {
     await window.dailyTrackReady;
 
-    const $ = (selector, parent = document) =>
-        parent.querySelector(selector);
-
-    const $$ = (selector, parent = document) =>
-        [...parent.querySelectorAll(selector)];
+    const $ = (selector, parent = document) => parent.querySelector(selector);
+    const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
 
     const addRoutineBtn = $("#addRoutineBtn");
     const closeModalBtn = $("#closeModal");
@@ -14,6 +10,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const routineForm = $("#routineForm");
     const routineName = $("#routineName");
     const routineTime = $("#routineTime");
+    const routineEndTime = $("#routineEndTime");
     const routineList = $("#routineList");
 
     const STORAGE = {
@@ -24,9 +21,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function load(key, fallback) {
         try {
-            const value = JSON.parse(localStorage.getItem(key) || "null");
-            return value ?? fallback;
-        } catch {
+            return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
+        } catch (error) {
+            console.warn(`Could not read ${key}:`, error);
             return fallback;
         }
     }
@@ -40,6 +37,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
         } catch (error) {
             console.error("DailyTrack could not save data:", error);
+            alert("DailyTrack could not save your changes. Check available browser storage.");
         }
     }
 
@@ -48,9 +46,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let goals = load(STORAGE.goals, []);
 
     if (!Array.isArray(routines)) routines = [];
-    if (!history || typeof history !== "object" || Array.isArray(history)) {
-        history = {};
-    }
+    if (!history || typeof history !== "object" || Array.isArray(history)) history = {};
     if (!Array.isArray(goals)) goals = [];
 
     function dateKey(date) {
@@ -62,38 +58,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         return new Date(year, month - 1, day);
     }
 
-    // Older routines without a date are assigned today's date once.
-    // Existing routines with dates are left untouched.
-    let migratedRoutines = false;
+    // Older records without a scheduled date are assigned today's date once.
+    let migrated = false;
 
     routines = routines.map(routine => {
-        if (
-            typeof routine.date === "string" &&
-            /^\d{4}-\d{2}-\d{2}$/.test(routine.date)
-        ) {
+        if (typeof routine.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(routine.date)) {
             return routine;
         }
 
-        migratedRoutines = true;
-
-        return {
-            ...routine,
-            date: dateKey(new Date())
-        };
+        migrated = true;
+        return { ...routine, date: dateKey(new Date()) };
     });
 
-    if (migratedRoutines) {
-        save(STORAGE.routines, routines);
-    }
+    if (migrated) save(STORAGE.routines, routines);
 
     let selectedDate = dateKey(new Date());
-
-    let displayedMonth = new Date(
-        new Date().getFullYear(),
-        new Date().getMonth(),
-        1
-    );
-
+    let displayedMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let activePage = "Dashboard";
     let pageView = null;
 
@@ -102,13 +82,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, character => ({
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
             "&": "&amp;",
             "<": "&lt;",
             ">": "&gt;",
             '"': "&quot;",
             "'": "&#39;"
-        })[character]);
+        })[char]);
     }
 
     function formatTime(time) {
@@ -123,6 +103,36 @@ document.addEventListener("DOMContentLoaded", async () => {
             hour: "numeric",
             minute: "2-digit"
         });
+    }
+
+    // Keep compatibility with old routines that only have `time`.
+    function routineStartTime(routine) {
+        return routine.startTime || routine.time || "";
+    }
+
+    function formatRoutineTime(routine) {
+        const start = routineStartTime(routine);
+        const end = routine.endTime || "";
+
+        if (!start && !end) return "No time set";
+        if (!end) return formatTime(start);
+        if (!start) return `Ends ${formatTime(end)}`;
+
+        return `${formatTime(start)} – ${formatTime(end)}${end < start ? " (+1 day)" : ""}`;
+    }
+
+    function formatCompletionTime(timestamp) {
+        if (!timestamp) return "";
+
+        const date = new Date(timestamp);
+        if (Number.isNaN(date.getTime())) return "";
+
+        return `Completed ${date.toLocaleString(undefined, {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit"
+        })}`;
     }
 
     function formatDate(date) {
@@ -141,20 +151,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             return day.some(id => String(id) === String(routine.id));
         }
 
-        if (
-            day &&
-            typeof day === "object" &&
-            Object.prototype.hasOwnProperty.call(day, routine.id)
-        ) {
+        if (day && typeof day === "object" &&
+            Object.prototype.hasOwnProperty.call(day, routine.id)) {
             return Boolean(day[routine.id]);
         }
 
-        // Compatibility with the original completion property.
         return routine.date === key && routine.completed === true;
     }
 
     function setCompletion(routine, key, completed) {
-        // A routine can only be completed on its own date.
+        // The scheduled date remains the source of truth, even after midnight.
         if (routine.date !== key) return;
 
         if (!Array.isArray(history[key])) {
@@ -169,11 +175,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             id => String(id) !== String(routine.id)
         );
 
-        if (completed) {
-            history[key].push(routine.id);
-        }
+        if (completed) history[key].push(routine.id);
 
         routine.completed = completed;
+        routine.completedAt = completed ? new Date().toISOString() : null;
 
         save(STORAGE.history, history);
         save(STORAGE.routines, routines);
@@ -199,37 +204,23 @@ document.addEventListener("DOMContentLoaded", async () => {
             return {
                 date,
                 key,
-                label: date.toLocaleDateString(undefined, {
-                    weekday: "short"
-                }),
+                label: date.toLocaleDateString(undefined, { weekday: "short" }),
                 completed,
                 total,
-                rate: total
-                    ? Math.round(completed / total * 100)
-                    : 0
+                rate: total ? Math.round(completed / total * 100) : 0
             };
         });
 
-        const possible = days.reduce(
-            (sum, day) => sum + day.total,
-            0
-        );
-
-        const done = days.reduce(
-            (sum, day) => sum + day.completed,
-            0
-        );
+        const possible = days.reduce((sum, day) => sum + day.total, 0);
+        const done = days.reduce((sum, day) => sum + day.completed, 0);
 
         return {
             days,
-            rate: possible
-                ? Math.round(done / possible * 100)
-                : 0
+            rate: possible ? Math.round(done / possible * 100) : 0
         };
     }
 
-    // ---------------- MODAL ----------------
-
+    // Add-routine modal
     function openModal() {
         modal.style.display = "flex";
         modal.classList.add("active");
@@ -257,41 +248,37 @@ document.addEventListener("DOMContentLoaded", async () => {
         event.preventDefault();
 
         const name = routineName.value.trim();
+        if (!name) return routineName.focus();
 
-        if (!name) {
-            routineName.focus();
-            return;
-        }
-
-        const today = dateKey(new Date());
+        const startTime = routineTime.value;
+        const endTime = routineEndTime ? routineEndTime.value : "";
 
         routines.push({
             id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
             name,
-            time: routineTime.value,
+
+            // Keep the legacy `time` property for older app versions/backups.
+            time: startTime,
+            startTime,
+            endTime,
+
+            date: dateKey(new Date()),
             completed: false,
-            date: today
+            completedAt: null
         });
 
         save(STORAGE.routines, routines);
-
         renderRoutines();
         closeModal();
         refreshPage();
     });
 
-    // ---------------- DASHBOARD ----------------
-
+    // Dashboard
     function updateDashboard() {
         const today = dateKey(new Date());
-        const todayRoutines = routinesForDate(today);
-
-        const total = todayRoutines.length;
+        const total = routinesForDate(today).length;
         const completed = completionCount(today);
-
-        const percentage = total
-            ? Math.round(completed / total * 100)
-            : 0;
+        const percentage = total ? Math.round(completed / total * 100) : 0;
 
         if ($("#progressPercentage")) {
             $("#progressPercentage").textContent = `${percentage}%`;
@@ -336,12 +323,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             while (streak < 3660) {
                 const key = dateKey(date);
-                const dayTotal = routinesForDate(key).length;
+                const count = routinesForDate(key).length;
 
-                // A day without routines does not count as a completed day.
-                if (dayTotal === 0 || completionCount(key) !== dayTotal) {
-                    break;
-                }
+                if (count === 0 || completionCount(key) !== count) break;
 
                 streak++;
                 date.setDate(date.getDate() - 1);
@@ -351,13 +335,35 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    function deleteRoutine(routine) {
+        routines = routines.filter(
+            item => String(item.id) !== String(routine.id)
+        );
+
+        Object.keys(history).forEach(key => {
+            if (Array.isArray(history[key])) {
+                history[key] = history[key].filter(
+                    id => String(id) !== String(routine.id)
+                );
+            } else if (history[key] && typeof history[key] === "object") {
+                delete history[key][routine.id];
+            }
+        });
+
+        save(STORAGE.routines, routines);
+        save(STORAGE.history, history);
+
+        renderRoutines();
+        refreshPage();
+    }
+
     function renderRoutines() {
         routineList.replaceChildren();
 
         const today = dateKey(new Date());
         const todayRoutines = routinesForDate(today);
 
-        if (todayRoutines.length === 0) {
+        if (!todayRoutines.length) {
             const empty = document.createElement("p");
 
             empty.textContent =
@@ -373,9 +379,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const completed = isCompleted(routine, today);
 
             const card = document.createElement("div");
-            card.className = "routine-card";
-
-            if (completed) card.classList.add("completed");
+            card.className = `routine-card${completed ? " completed" : ""}`;
 
             const details = document.createElement("div");
             details.style.flex = "1";
@@ -386,12 +390,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             name.style.display = "block";
             name.style.overflowWrap = "anywhere";
 
-            if (completed) {
-                name.style.textDecoration = "line-through";
-            }
+            if (completed) name.style.textDecoration = "line-through";
 
             const time = document.createElement("small");
-            time.textContent = formatTime(routine.time);
+            time.textContent = formatRoutineTime(routine);
             time.style.display = "block";
             time.style.marginTop = "5px";
             time.style.color = "#777";
@@ -421,31 +423,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const deleteBtn = document.createElement("button");
             deleteBtn.type = "button";
             deleteBtn.textContent = "Delete";
-
-            deleteBtn.addEventListener("click", () => {
-                routines = routines.filter(
-                    item => String(item.id) !== String(routine.id)
-                );
-
-                Object.keys(history).forEach(key => {
-                    if (Array.isArray(history[key])) {
-                        history[key] = history[key].filter(
-                            id => String(id) !== String(routine.id)
-                        );
-                    } else if (
-                        history[key] &&
-                        typeof history[key] === "object"
-                    ) {
-                        delete history[key][routine.id];
-                    }
-                });
-
-                save(STORAGE.routines, routines);
-                save(STORAGE.history, history);
-
-                renderRoutines();
-                refreshPage();
-            });
+            deleteBtn.addEventListener("click", () => deleteRoutine(routine));
 
             actions.append(completeBtn, deleteBtn);
             card.append(details, actions);
@@ -455,8 +433,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         updateDashboard();
     }
 
-    // ---------------- PAGE NAVIGATION ----------------
-
+    // Navigation and page rendering
     function ensurePageView() {
         if (pageView) return pageView;
 
@@ -495,8 +472,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (!section) return;
 
                 section.style.display =
-                    dashboard ||
-                    (routinesPage && selector === ".routine-section")
+                    dashboard || (routinesPage && selector === ".routine-section")
                         ? ""
                         : "none";
             });
@@ -504,11 +480,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const view = ensurePageView();
 
         view.style.display =
-            ["Calendar", "Analytics", "Goals"].includes(page)
-                ? "block"
-                : "none";
+            ["Calendar", "Analytics", "Goals"].includes(page) ? "block" : "none";
 
-        if (page === "Calendar" || page === "Analytics" || page === "Goals") {
+        if (["Calendar", "Analytics", "Goals"].includes(page)) {
             renderPage(page);
         }
 
@@ -520,7 +494,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             event.preventDefault();
 
             const text = item.textContent.trim().toLowerCase();
-
             const page = [
                 "dashboard",
                 "routines",
@@ -529,9 +502,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 "goals"
             ].find(name => text.includes(name));
 
-            if (page) {
-                showPage(page[0].toUpperCase() + page.slice(1));
-            }
+            if (page) showPage(page[0].toUpperCase() + page.slice(1));
         });
     });
 
@@ -551,8 +522,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (page === "Goals") renderGoals(view);
     }
 
-    // ---------------- CALENDAR ----------------
-
+    // Calendar: routines stay attached to their scheduled date.
     function renderCalendar(view) {
         const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -601,18 +571,33 @@ document.addEventListener("DOMContentLoaded", async () => {
         const details = selectedRoutines.length
             ? selectedRoutines.map(routine => {
                 const done = isCompleted(routine, selectedDate);
+                const completedLabel = routine.completedAt
+                    ? formatCompletionTime(routine.completedAt)
+                    : "";
 
                 return `
                     <div class="dt-routine-line">
-                        <div>
+                        <div class="dt-routine-calendar-details">
                             <strong>${escapeHTML(routine.name)}</strong>
                             <div class="dt-muted">
-                                ${escapeHTML(formatTime(routine.time))}
+                                ${escapeHTML(formatRoutineTime(routine))}
                             </div>
+                            ${completedLabel
+                                ? `<div class="dt-muted">${escapeHTML(completedLabel)}</div>`
+                                : ""}
                         </div>
-                        <span class="${done ? "dt-status" : "dt-muted"}">
-                            ${done ? "✓ Completed" : "Not completed"}
-                        </span>
+
+                        <div class="dt-calendar-routine-actions">
+                            <span class="${done ? "dt-status" : "dt-muted"}">
+                                ${done ? "✓ Completed" : "Not completed"}
+                            </span>
+
+                            <button type="button"
+                                class="dt-button ${done ? "secondary" : ""}"
+                                data-toggle-completion="${escapeHTML(routine.id)}">
+                                ${done ? "Undo" : "Complete"}
+                            </button>
+                        </div>
                     </div>`;
             }).join("")
             : '<p class="dt-empty">No routines were added on this date.</p>';
@@ -625,12 +610,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             <div class="dt-page-card">
                 <div class="dt-calendar-toolbar">
-                    <button class="dt-button secondary" data-month="-1">‹</button>
+                    <button class="dt-button secondary" data-month="-1" type="button">‹</button>
+
                     <h2>${displayedMonth.toLocaleDateString(undefined, {
                         month: "long",
                         year: "numeric"
                     })}</h2>
-                    <button class="dt-button secondary" data-month="1">›</button>
+
+                    <button class="dt-button secondary" data-month="1" type="button">›</button>
                 </div>
 
                 <div class="dt-calendar-grid">${cells}</div>
@@ -652,6 +639,26 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         });
 
+        // Complete or undo routines directly from their scheduled calendar date.
+        view.querySelectorAll("[data-toggle-completion]").forEach(button => {
+            button.addEventListener("click", () => {
+                const routine = routines.find(item =>
+                    String(item.id) === String(button.dataset.toggleCompletion)
+                );
+
+                if (!routine || routine.date !== selectedDate) return;
+
+                setCompletion(
+                    routine,
+                    selectedDate,
+                    !isCompleted(routine, selectedDate)
+                );
+
+                renderCalendar(view);
+                updateDashboard();
+            });
+        });
+
         view.querySelectorAll("[data-month]").forEach(button => {
             button.addEventListener("click", () => {
                 displayedMonth.setMonth(
@@ -663,22 +670,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    // ---------------- ANALYTICS ----------------
-
+    // Analytics are calculated using each routine's scheduled date.
     function renderAnalytics(view) {
         const { days, rate } = weeklyStats();
 
         const today = dateKey(new Date());
         const todayTotal = routinesForDate(today).length;
-
         const todayRate = todayTotal
             ? Math.round(completionCount(today) / todayTotal * 100)
             : 0;
 
-        const weeklyTotal = days.reduce(
-            (sum, day) => sum + day.total,
-            0
-        );
+        const weeklyTotal = days.reduce((sum, day) => sum + day.total, 0);
 
         const bars = days.map(day => `
             <div class="dt-chart-column">
@@ -714,10 +716,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     <span>Today's completion</span>
                     <strong>${todayRate}%</strong>
                 </div>
+
                 <div class="dt-page-stat">
                     <span>7-day completion</span>
                     <strong>${rate}%</strong>
                 </div>
+
                 <div class="dt-page-stat">
                     <span>Tasks this week</span>
                     <strong>${weeklyTotal}</strong>
@@ -738,8 +742,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>`;
     }
 
-    // ---------------- GOALS ----------------
-
+    // Goals
     function renderGoals(view) {
         const completedGoals = goals.filter(goal => goal.completed).length;
 
@@ -753,19 +756,19 @@ document.addEventListener("DOMContentLoaded", async () => {
                     <div class="dt-goal-line">
                         <div class="dt-goal-main">
                             <h3>${escapeHTML(goal.title)}</h3>
+
                             <p class="dt-muted">
                                 ${goal.deadline
                                     ? `Target date: ${escapeHTML(goal.deadline)}`
                                     : "No target date"}
                             </p>
+
                             <div class="dt-progress-track">
-                                <div class="dt-progress-fill"
-                                    style="width:${progress}%"></div>
+                                <div class="dt-progress-fill" style="width:${progress}%"></div>
                             </div>
+
                             <p class="dt-muted">
-                                ${goal.completed
-                                    ? "Completed"
-                                    : `${progress}% complete`}
+                                ${goal.completed ? "Completed" : `${progress}% complete`}
                             </p>
                         </div>
 
@@ -774,10 +777,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                                 <button class="dt-button secondary"
                                     data-action="progress"
                                     data-id="${escapeHTML(goal.id)}">+10%</button>
+
                                 <button class="dt-button"
                                     data-action="complete"
                                     data-id="${escapeHTML(goal.id)}">Finish</button>
                             `}
+
                             <button class="dt-button danger"
                                 data-action="delete"
                                 data-id="${escapeHTML(goal.id)}">Delete</button>
@@ -797,10 +802,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     <span>Total goals</span>
                     <strong>${goals.length}</strong>
                 </div>
+
                 <div class="dt-page-stat">
                     <span>Completed</span>
                     <strong>${completedGoals}</strong>
                 </div>
+
                 <div class="dt-page-stat">
                     <span>In progress</span>
                     <strong>${goals.length - completedGoals}</strong>
@@ -809,6 +816,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             <div class="dt-page-card">
                 <h2>Create a goal</h2>
+
                 <form id="dtGoalForm" class="dt-form">
                     <label for="dtGoalTitle">Goal name</label>
                     <input class="dt-input" id="dtGoalTitle" maxlength="120"
@@ -853,19 +861,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const action = button.dataset.action;
 
                 if (action === "delete") {
-                    goals = goals.filter(
-                        goal => String(goal.id) !== String(id)
-                    );
+                    goals = goals.filter(goal => String(goal.id) !== String(id));
                 } else {
                     goals = goals.map(goal => {
                         if (String(goal.id) !== String(id)) return goal;
 
                         if (action === "complete") {
-                            return {
-                                ...goal,
-                                progress: 100,
-                                completed: true
-                            };
+                            return { ...goal, progress: 100, completed: true };
                         }
 
                         const progress = Math.min(
@@ -887,8 +889,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
-    // ---------------- START APP ----------------
-
+    // Start the app after auth.js has finished restoring this user's data.
     const currentDate = $("#currentDate");
 
     if (currentDate) {
@@ -901,11 +902,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     closeModal();
 });
 
-
-/* ========================================
-   DAILYTRACK DATA BACKUP
-======================================== */
-
+// Backup and restore. The backup format stays at version 1 for compatibility.
 (() => {
     const KEYS = [
         "dailyTrackRoutines",
@@ -918,9 +915,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const fileInput = document.getElementById("backupFileInput");
     const message = document.getElementById("backupMessage");
 
-    if (!exportBtn || !importBtn || !fileInput || !message) {
-        return;
-    }
+    if (!exportBtn || !importBtn || !fileInput || !message) return;
 
     function showMessage(text) {
         message.textContent = text;
@@ -931,13 +926,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         for (const key of KEYS) {
             const raw = localStorage.getItem(key);
-
-            if (raw === null) {
-                data[key] = null;
-                continue;
-            }
-
-            data[key] = JSON.parse(raw);
+            data[key] = raw === null ? null : JSON.parse(raw);
         }
 
         return data;
@@ -961,33 +950,24 @@ document.addEventListener("DOMContentLoaded", async () => {
             const link = document.createElement("a");
 
             link.href = url;
-            link.download =
-                `dailytrack-backup-${new Date()
-                    .toISOString()
-                    .slice(0, 10)}.json`;
+            link.download = `dailytrack-backup-${new Date().toISOString().slice(0, 10)}.json`;
 
             document.body.appendChild(link);
             link.click();
             link.remove();
 
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-
             showMessage("Backup exported successfully.");
         } catch (error) {
             console.error("Backup export failed:", error);
-            showMessage(
-                "Could not export your data. Check browser storage."
-            );
+            showMessage("Could not export your data. Check browser storage.");
         }
     });
 
-    importBtn.addEventListener("click", () => {
-        fileInput.click();
-    });
+    importBtn.addEventListener("click", () => fileInput.click());
 
     fileInput.addEventListener("change", async () => {
         const file = fileInput.files[0];
-
         if (!file) return;
 
         try {
@@ -1015,36 +995,24 @@ document.addEventListener("DOMContentLoaded", async () => {
                     data[key] !== undefined &&
                     !(
                         Array.isArray(data[key]) ||
-                        (
-                            typeof data[key] === "object" &&
-                            data[key] !== null
-                        )
+                        (typeof data[key] === "object" && data[key] !== null)
                     )
                 ) {
                     throw new Error("The backup contains invalid data.");
                 }
             }
 
-            if (
-                !Array.isArray(data.dailyTrackRoutines) &&
-                data.dailyTrackRoutines !== null &&
-                data.dailyTrackRoutines !== undefined
-            ) {
+            if (!Array.isArray(data.dailyTrackRoutines) && data.dailyTrackRoutines != null) {
                 throw new Error("The routines data is invalid.");
             }
 
-            if (
-                !Array.isArray(data.dailyTrackGoals) &&
-                data.dailyTrackGoals !== null &&
-                data.dailyTrackGoals !== undefined
-            ) {
+            if (!Array.isArray(data.dailyTrackGoals) && data.dailyTrackGoals != null) {
                 throw new Error("The goals data is invalid.");
             }
 
             const confirmed = confirm(
-                "Importing this backup will replace your current " +
-                "routines, history, and goals. Export a backup of " +
-                "your current data first if you want to keep it. Continue?"
+                "Importing this backup will replace your current routines, history, and goals. " +
+                "Export a backup of your current data first if you want to keep it. Continue?"
             );
 
             if (!confirmed) return;
@@ -1057,16 +1025,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             try {
                 for (const key of KEYS) {
-                    if (
-                        data[key] === null ||
-                        data[key] === undefined
-                    ) {
+                    if (data[key] == null) {
                         localStorage.removeItem(key);
                     } else {
-                        localStorage.setItem(
-                            key,
-                            JSON.stringify(data[key])
-                        );
+                        localStorage.setItem(key, JSON.stringify(data[key]));
                     }
                 }
             } catch (error) {
@@ -1081,7 +1043,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 throw error;
             }
 
-            // Sync the imported backup to this logged-in user's cloud data.
             window.dispatchEvent(new Event("dailytrack-save"));
 
             if (window.dailyTrackSyncNow) {
@@ -1089,14 +1050,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             showMessage("Backup restored. Reloading DailyTrack...");
-
             setTimeout(() => location.reload(), 700);
         } catch (error) {
             console.error("Backup import failed:", error);
-
-            showMessage(
-                error.message || "Could not import this backup."
-            );
+            showMessage(error.message || "Could not import this backup.");
         } finally {
             fileInput.value = "";
         }

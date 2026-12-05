@@ -1,100 +1,107 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#17152f">
+    <meta name="description" content="DailyTrack helps you build better habits, manage routines and track your personal progress.">
 
-    <title>DailyTrack</title>
+    <title>DailyTrack — Build Better Habits</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body class="auth-required">
 
-    
-<section id="authScreen" class="auth-screen">
-    <div class="auth-card">
-        <h1>DailyTrack</h1>
-        <p class="auth-subtitle">Build better habits, one day at a time.</p>
+    <!-- AUTHENTICATION -->
+    <section id="authScreen" class="auth-screen">
+        <div class="auth-card">
+            <h1>DailyTrack</h1>
+            <p class="auth-subtitle">Build better habits, one day at a time.</p>
 
-        <div class="auth-tabs">
-            <button type="button" id="loginTab" class="auth-tab active">
-                Log In
+            <div class="auth-tabs">
+                <button type="button" id="loginTab" class="auth-tab active">
+                    Log In
+                </button>
+
+                <button type="button" id="signupTab" class="auth-tab">
+                    Create Account
+                </button>
+            </div>
+
+            <form id="authForm">
+                <label for="authEmail">Email address</label>
+                <input
+                    type="email"
+                    id="authEmail"
+                    placeholder="you@example.com"
+                    autocomplete="email"
+                    required
+                >
+
+                <label for="authPassword">Password</label>
+                <input
+                    type="password"
+                    id="authPassword"
+                    placeholder="At least 8 characters"
+                    autocomplete="current-password"
+                    minlength="8"
+                    required
+                >
+
+                <button type="submit" id="authSubmit" class="auth-submit">
+                    Log In
+                </button>
+            </form>
+
+            <button type="button" id="forgotPassword" class="auth-link">
+                Forgot your password?
             </button>
-            <button type="button" id="signupTab" class="auth-tab">
-                Create Account
-            </button>
+
+            <p id="authMessage" role="status" aria-live="polite"></p>
+
+            <!-- PASSWORD RECOVERY -->
+            <div id="passwordRecoveryPanel" hidden>
+                <h2>Set a New Password</h2>
+                <p>Enter your new password below.</p>
+
+                <form id="passwordRecoveryForm">
+                    <label for="newPassword">New password</label>
+                    <input
+                        type="password"
+                        id="newPassword"
+                        placeholder="At least 8 characters"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <label for="confirmNewPassword">Confirm new password</label>
+                    <input
+                        type="password"
+                        id="confirmNewPassword"
+                        placeholder="Confirm your password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <button type="submit" class="auth-submit">
+                        Update Password
+                    </button>
+                </form>
+
+                <p id="passwordRecoveryMessage" role="status" aria-live="polite"></p>
+            </div>
         </div>
+    </section>
 
-        <form id="authForm">
-            <label for="authEmail">Email address</label>
-            <input
-                type="email"
-                id="authEmail"
-                placeholder="you@example.com"
-                autocomplete="email"
-                required
-            >
-
-            <label for="authPassword">Password</label>
-            <input
-                type="password"
-                id="authPassword"
-                placeholder="At least 8 characters"
-                autocomplete="current-password"
-                minlength="8"
-                required
-            >
-
-            <button type="submit" id="authSubmit" class="auth-submit">
-                Log In
-            </button>
-        </form>
-
-        <button type="button" id="forgotPassword" class="auth-link">
-            Forgot your password?
-        </button>
-
-        <p id="authMessage" role="status" aria-live="polite"></p>
-
-        <!-- PASSWORD RECOVERY -->
-<div id="passwordRecoveryPanel" hidden>
-    <h2>Set a New Password</h2>
-    <p>Enter your new password below.</p>
-
-    <form id="passwordRecoveryForm">
-        <label for="newPassword">New password</label>
-        <input
-            type="password"
-            id="newPassword"
-            placeholder="At least 8 characters"
-            minlength="8"
-            autocomplete="new-password"
-            required
-        >
-
-        <label for="confirmNewPassword">Confirm new password</label>
-        <input
-            type="password"
-            id="confirmNewPassword"
-            placeholder="Confirm your password"
-            minlength="8"
-            autocomplete="new-password"
-            required
-        >
-
-        <button type="submit" class="auth-submit">
-            Update Password
-        </button>
-    </form>
-
-    <p id="passwordRecoveryMessage" role="status" aria-live="polite"></p>
-</div>
-    </div>
-</section>
-
-
-
+    <!-- MAIN APPLICATION -->
     <div class="app">
 
         <aside class="sidebar">
@@ -134,13 +141,11 @@
             <div class="sidebar-bottom">
                 <div class="quote">
                     <p>Small steps every day.</p>
-                    <span>— Your future self must be proud
-                    </span>
+                    <span>— Your future self must be proud</span>
                 </div>
             </div>
 
         </aside>
-
 
         <main class="main">
 
@@ -149,7 +154,7 @@
 
                 <div>
                     <p class="date" id="currentDate"></p>
-                    <h1>Hello User👋</h1>
+                    <h1>Hello User 👋</h1>
                 </div>
 
                 <div class="profile">
@@ -162,7 +167,7 @@
 
             </header>
 
-
+            <!-- TODAY'S PROGRESS -->
             <section class="progress-section">
 
                 <div class="progress-text">
@@ -187,14 +192,14 @@
 
             </section>
 
-
+            <!-- STATISTICS -->
             <section class="stats-grid">
 
                 <div class="stat-card">
                     <span class="stat-icon">🔥</span>
                     <div>
                         <small>Current Streak</small>
-                        <strong>0 days</strong>
+                        <strong id="statStreak">0 days</strong>
                     </div>
                 </div>
 
@@ -210,17 +215,16 @@
                     <span class="stat-icon">🎯</span>
                     <div>
                         <small>Weekly Goal</small>
-                        <strong>0%</strong>
+                        <strong id="statWeeklyGoal">0%</strong>
                     </div>
                 </div>
 
             </section>
 
-
+            <!-- TODAY'S ROUTINES -->
             <section class="routine-section">
 
                 <div class="section-header">
-
                     <div>
                         <h2>Today's Routines</h2>
                         <p>Stay consistent. One task at a time.</p>
@@ -229,17 +233,13 @@
                     <button class="add-button" id="addRoutineBtn">
                         + Add Routine
                     </button>
-
                 </div>
 
-
-                <div class="routine-list" id="routineList">
-
-                </div>
+                <div class="routine-list" id="routineList"></div>
 
             </section>
 
-
+            <!-- MOTIVATION -->
             <section class="motivation">
 
                 <div class="motivation-icon">🚀</div>
@@ -258,18 +258,22 @@
 
     </div>
 
-
+    <!-- ADD ROUTINE MODAL -->
     <div class="modal-overlay" id="modal">
 
         <div class="modal">
 
-            <button class="close-button" id="closeModal">
+            <button class="close-button" id="closeModal" type="button">
                 ×
             </button>
 
             <h2>Add a Routine</h2>
 
-            <p>Create something you want to accomplish today.</p>
+            <p>
+                This routine will be saved under today's date.
+                If the end time is earlier than the start time,
+                it will be treated as an overnight routine.
+            </p>
 
             <form id="routineForm">
 
@@ -284,10 +288,18 @@
                 </label>
 
                 <label>
-                    Time
+                    Start time
                     <input
                         type="time"
                         id="routineTime"
+                    >
+                </label>
+
+                <label>
+                    End time
+                    <input
+                        type="time"
+                        id="routineEndTime"
                     >
                 </label>
 
@@ -301,42 +313,42 @@
 
     </div>
 
+    <!-- DAILYTRACK DATA BACKUP -->
+    <section class="backup-panel">
 
+        <div class="backup-info">
+            <h3>Data Backup</h3>
+            <p>
+                Export your routines, history, and goals
+                or restore a previous backup.
+            </p>
+        </div>
 
-<!-- DAILYTRACK DATA BACKUP -->
-<section class="backup-panel">
-    <div class="backup-info">
-        <h3>Data Backup</h3>
-        <p>
-            Export your routines, history, and goals
-            or restore a previous backup.
-        </p>
-    </div>
+        <div class="backup-actions">
+            <button id="exportBackupBtn" type="button">
+                Export Backup
+            </button>
 
-    <div class="backup-actions">
-        <button id="exportBackupBtn" type="button">
-            Export Backup
-        </button>
+            <button id="importBackupBtn" type="button">
+                Import Backup
+            </button>
 
-        <button id="importBackupBtn" type="button">
-            Import Backup
-        </button>
+            <input
+                type="file"
+                id="backupFileInput"
+                accept=".json,application/json"
+                hidden
+            >
+        </div>
 
-        <input
-            type="file"
-            id="backupFileInput"
-            accept=".json,application/json"
-            hidden
-        />
-    </div>
+        <p id="backupMessage" role="status" aria-live="polite"></p>
 
-    <p id="backupMessage" role="status" aria-live="polite"></p>
-</section>
+    </section>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- DO NOT REMOVE THESE SCRIPT CONNECTIONS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="auth.js"></script>
+    <script src="script.js"></script>
 
-<script src="auth.js"></script>
-
-<script src="script.js"></script>
 </body>
 </html>
