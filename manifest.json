@@ -1,0 +1,25 @@
+
+{
+  "id": "./",
+  "name": "DailyTrack",
+  "short_name": "DailyTrack",
+  "description": "Build better habits, manage routines and track your daily progress.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080d1c",
+  "theme_color": "#080d1c",
+  "categories": [
+    "productivity",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
