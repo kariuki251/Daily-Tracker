@@ -190,35 +190,58 @@ document.addEventListener("DOMContentLoaded", async () => {
         ).length;
     }
 
-    function weeklyStats() {
-        const today = new Date();
+    
+function weeklyStats() {
+    const today = new Date();
 
-        const days = Array.from({ length: 7 }, (_, index) => {
-            const date = new Date(today);
-            date.setDate(today.getDate() - (6 - index));
+    // Find Monday of the current week.
+    const monday = new Date(today);
+    const dayOffset = (today.getDay() + 6) % 7;
 
-            const key = dateKey(date);
-            const total = routinesForDate(key).length;
-            const completed = completionCount(key);
+    monday.setDate(today.getDate() - dayOffset);
+    monday.setHours(0, 0, 0, 0);
 
-            return {
-                date,
-                key,
-                label: date.toLocaleDateString(undefined, { weekday: "short" }),
-                completed,
-                total,
-                rate: total ? Math.round(completed / total * 100) : 0
-            };
-        });
+    // Build Monday-to-Sunday statistics for this week only.
+    const days = Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(monday);
+        date.setDate(monday.getDate() + index);
 
-        const possible = days.reduce((sum, day) => sum + day.total, 0);
-        const done = days.reduce((sum, day) => sum + day.completed, 0);
+        const key = dateKey(date);
+        const total = routinesForDate(key).length;
+        const completed = completionCount(key);
 
         return {
-            days,
-            rate: possible ? Math.round(done / possible * 100) : 0
+            date,
+            key,
+            label: date.toLocaleDateString(undefined, {
+                weekday: "short"
+            }),
+            completed,
+            total,
+            rate: total
+                ? Math.round((completed / total) * 100)
+                : 0
         };
-    }
+    });
+
+    const possible = days.reduce(
+        (sum, day) => sum + day.total,
+        0
+    );
+
+    const done = days.reduce(
+        (sum, day) => sum + day.completed,
+        0
+    );
+
+    return {
+        days,
+        rate: possible
+            ? Math.round((done / possible) * 100)
+            : 0
+    };
+}
+
 
     // Add-routine modal
     function openModal() {
@@ -718,7 +741,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </div>
 
                 <div class="dt-page-stat">
-                    <span>7-day completion</span>
+                    <span>This week's completion</span>
                     <strong>${rate}%</strong>
                 </div>
 

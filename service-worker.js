@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "dailytrack-pwa-v2";
+const CACHE_NAME = "dailytrack-pwa-v5";
 
 const APP_FILES = [
   "./",
@@ -7,9 +7,10 @@ const APP_FILES = [
   "./style.css",
   "./script.js",
   "./auth.js",
+  "./push-notifications.js",
   "./manifest.json",
   "./icons/icon-192.png",
-"./icons/icon-512.png",
+  "./icons/icon-512.png",
   "./icons/icon.svg"
 ];
 
@@ -43,7 +44,6 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // Only handle same-origin GET requests
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin
@@ -76,9 +76,7 @@ self.addEventListener("fetch", event => {
       .catch(async () => {
         const cached = await caches.match(request);
 
-        if (cached) {
-          return cached;
-        }
+        if (cached) return cached;
 
         if (request.mode === "navigate") {
           return caches.match("./index.html");
@@ -92,4 +90,93 @@ self.addEventListener("fetch", event => {
         });
       })
   );
+});
+
+// Receive push notifications
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let data = {};
+
+    if (event.data) {
+      const raw = event.data.text();
+
+      try {
+        data = JSON.parse(raw);
+      } catch (error) {
+        data = {
+          title: "DailyTrack",
+          body: raw
+        };
+      }
+    }
+
+    if (!data || typeof data !== "object") {
+      data = {};
+    }
+
+    const title = data.title || "DailyTrack Reminder";
+
+    const options = {
+      body: data.body || "You have an upcoming routine.",
+      icon: "./icons/icon-192.png",
+      badge: "./icons/icon-192.png",
+
+      // Request normal audible notifications
+      silent: false,
+
+      // Request vibration on supported devices
+      vibrate: [200, 100, 200],
+
+      // Allow a repeated reminder to alert again
+      tag: data.tag || `dailytrack-${Date.now()}`,
+      renotify: true,
+
+      data: {
+        url: data.url || "./"
+      }
+    };
+
+    await self.registration.showNotification(title, options);
+  })());
+});
+
+// Open DailyTrack when a notification is tapped
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+
+  event.waitUntil((async () => {
+    const target = new URL(
+      event.notification.data?.url || "./",
+      self.registration.scope
+    );
+
+    const scope = new URL(self.registration.scope);
+
+    // Only allow navigation within DailyTrack
+    if (
+      target.origin !== scope.origin ||
+      !target.pathname.startsWith(scope.pathname)
+    ) {
+      return;
+    }
+
+    const windows = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true
+    });
+
+    for (const client of windows) {
+      const clientUrl = new URL(client.url);
+
+      if (
+        clientUrl.origin === scope.origin &&
+        clientUrl.pathname.startsWith(scope.pathname)
+      ) {
+        await client.navigate(target.href);
+        return client.focus();
+      }
+    }
+
+    return self.clients.openWindow(target.href);
+  })());
 });
