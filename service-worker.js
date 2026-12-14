@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "dailytrack-pwa-v1";
+const CACHE_NAME = "dailytrack-pwa-v2";
 
 const APP_FILES = [
   "./",
@@ -8,6 +8,8 @@ const APP_FILES = [
   "./script.js",
   "./auth.js",
   "./manifest.json",
+  "./icons/icon-192.png",
+"./icons/icon-512.png",
   "./icons/icon.svg"
 ];
 
